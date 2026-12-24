@@ -1,0 +1,51 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        $tableName = config('kafka-filter.table_name', 'kafka_filter_rules');
+
+        if (! Schema::hasTable($tableName)) {
+            return;
+        }
+
+        Schema::table($tableName, function (Blueprint $table) use ($tableName): void {
+            if (! Schema::hasColumn($tableName, 'source')) {
+                $table->string('source', 20)->default('local')->index()->after('priority');
+            }
+
+            if (! Schema::hasColumn($tableName, 'remote_rule_id')) {
+                $table->unsignedBigInteger('remote_rule_id')->nullable()->index()->after('source');
+            }
+
+            if (! Schema::hasColumn($tableName, 'is_overridden')) {
+                $table->boolean('is_overridden')->default(false)->after('remote_rule_id');
+            }
+        });
+    }
+
+    public function down(): void
+    {
+        $tableName = config('kafka-filter.table_name', 'kafka_filter_rules');
+
+        if (! Schema::hasTable($tableName)) {
+            return;
+        }
+
+        Schema::table($tableName, function (Blueprint $table) use ($tableName): void {
+            $columns = array_values(array_filter(
+                ['is_overridden', 'remote_rule_id', 'source'],
+                static fn (string $col): bool => Schema::hasColumn($tableName, $col)
+            ));
+
+            if (! empty($columns)) {
+                $table->dropColumn($columns);
+            }
+        });
+    }
+};

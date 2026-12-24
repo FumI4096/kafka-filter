@@ -7,6 +7,10 @@ use Illuminate\Support\Facades\Cache;
 
 class KafkaFilterRule extends Model
 {
+    public const SOURCE_LOCAL = 'local';
+
+    public const SOURCE_CLS = 'cls';
+
     protected $fillable = [
         'name',
         'topic',
@@ -17,6 +21,9 @@ class KafkaFilterRule extends Model
         'filter_nested_arrays',
         'is_active',
         'priority',
+        'source',
+        'remote_rule_id',
+        'is_overridden',
     ];
 
     protected function casts(): array
@@ -27,7 +34,14 @@ class KafkaFilterRule extends Model
             'filter_nested_arrays' => 'boolean',
             'is_active' => 'boolean',
             'priority' => 'integer',
+            'remote_rule_id' => 'integer',
+            'is_overridden' => 'boolean',
         ];
+    }
+
+    public function isSyncedFromCls(): bool
+    {
+        return strtolower((string) ($this->source ?? self::SOURCE_LOCAL)) === self::SOURCE_CLS;
     }
 
     public function getTable(): string
