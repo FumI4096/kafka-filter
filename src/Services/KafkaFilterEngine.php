@@ -69,7 +69,8 @@ class KafkaFilterEngine
 
     /**
      * Project only the allowlisted dot-notation field paths from a payload.
-     * Supports both flat paths ("emp_no") and nested list paths ("appointments.office_abbr" or "appointments.*.office_abbr").
+     * Supports flat paths ("emp_no"), nested list paths ("appointments.office_abbr"),
+     * and explicit wildcard segments for lists & dynamic keyed maps ("work_experience.*.position").
      *
      * @param  array<string, mixed>  $payload
      * @param  array<int, string>  $allowedFields
@@ -89,8 +90,7 @@ class KafkaFilterEngine
         $projected = [];
 
         foreach ($allowedFields as $path) {
-            $normalizedPath = str_replace('.*.', '.', $path);
-            $segments = array_values(array_filter(explode('.', $normalizedPath), static fn ($s) => $s !== ''));
+            $segments = array_values(array_filter(explode('.', $path), static fn ($s) => $s !== ''));
             if (empty($segments)) {
                 continue;
             }
@@ -105,7 +105,7 @@ class KafkaFilterEngine
     }
 
     /**
-     * Evaluate a single condition against the payload (including wildcard array paths).
+     * Evaluate a single condition against the payload (including wildcard array/map paths).
      *
      * @param  array<string, mixed>  $payload
      * @param  array<string, mixed>  $condition
@@ -137,7 +137,7 @@ class KafkaFilterEngine
     }
 
     /**
-     * Prune elements inside nested list arrays that fail array-targeted conditions.
+     * Prune elements inside nested list arrays or keyed maps that fail array-targeted conditions.
      *
      * @param  array<string, mixed>  $payload
      * @param  array<int, array<string, mixed>>  $conditions
@@ -167,12 +167,12 @@ class KafkaFilterEngine
                 continue;
             }
 
-            $filteredItems = array_values(array_filter(
+            $filteredItems = array_filter(
                 $items,
                 fn ($item): bool => is_array($item) && $this->matches($item, $subConditions, $matchMode)
-            ));
+            );
 
-            Arr::set($payload, $arrayPath, $filteredItems);
+            Arr::set($payload, $arrayPath, array_is_list($items) ? array_values($filteredItems) : $filteredItems);
         }
 
         return $payload;
@@ -186,18 +186,80 @@ class KafkaFilterEngine
         return match ($operator) {
             'is_true' => filter_var($actual, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) === true,
             'is_false' => filter_var($actual, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) === false,
-            'is_null' => $actual === null || $actual === '',
-            'not_null' => $actual !== null && $actual !== '',
+            'is_null' => $actual === null || $actual === '' || (is_array($actual) && empty($actual)),
+            'not_null' => $actual !== null && $actual !== '' && (! is_array($actual) || ! empty($actual)),
             'equals' => $this->scalarsEqual($actual, $expected),
             'not_equals' => ! $this->scalarsEqual($actual, $expected),
             'in' => $this->inList($actual, $expected),
             'not_in' => ! $this->inList($actual, $expected),
-            'contains' => is_scalar($actual) && is_scalar($expected)
-                && str_contains(strtolower((string) $actual), strtolower((string) $expected)),
+            'has', 'contains' => $this->valueHas($actual, $expected),
             'starts_with' => is_scalar($actual) && is_scalar($expected)
                 && str_starts_with(strtolower((string) $actual), strtolower((string) $expected)),
+            'greater_than' => $this->compareOrdered($actual, $expected, '>'),
+            'less_than' => $this->compareOrdered($actual, $expected, '<'),
             default => false,
         };
+    }
+
+    protected function valueHas(mixed $actual, mixed $expected): bool
+    {
+        if (is_array($actual)) {
+            $targets = $this->normalizeList($expected);
+            $encoded = strtolower((string) json_encode($actual));
+            foreach ($targets as $target) {
+                foreach ($actual as $item) {
+                    if ($this->scalarsEqual($item, $target)) {
+                        return true;
+                    }
+                }
+                if (is_scalar($target) && str_contains($encoded, strtolower((string) $target))) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        if (! is_scalar($actual)) {
+            return false;
+        }
+
+        $actualLower = strtolower((string) $actual);
+        $targets = $this->normalizeList($expected);
+        if (empty($targets)) {
+            return false;
+        }
+
+        foreach ($targets as $target) {
+            if (is_scalar($target) && str_contains($actualLower, strtolower((string) $target))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function compareOrdered(mixed $actual, mixed $expected, string $direction): bool
+    {
+        if ($actual === null || $expected === null || is_array($actual) || is_array($expected)) {
+            return false;
+        }
+
+        if (is_numeric($actual) && is_numeric($expected)) {
+            return $direction === '>'
+                ? ((float) $actual > (float) $expected)
+                : ((float) $actual < (float) $expected);
+        }
+
+        $aTime = strtotime((string) $actual);
+        $bTime = strtotime((string) $expected);
+        if ($aTime !== false && $bTime !== false) {
+            return $direction === '>' ? ($aTime > $bTime) : ($aTime < $bTime);
+        }
+
+        return $direction === '>'
+            ? strcmp((string) $actual, (string) $expected) > 0
+            : strcmp((string) $actual, (string) $expected) < 0;
     }
 
     protected function scalarsEqual(mixed $actual, mixed $expected): bool
@@ -256,7 +318,8 @@ class KafkaFilterEngine
     }
 
     /**
-     * Recursively extract a dot-path from nested associative or list arrays.
+     * Recursively extract a dot-notation path, supporting wildcard (*) segments,
+     * indexed lists, and dynamic keyed associative maps.
      *
      * @param  array<int, string>  $segments
      * @return array<string|int, mixed>
@@ -268,6 +331,18 @@ class KafkaFilterEngine
         }
 
         $key = array_shift($segments);
+
+        if ($key === '*') {
+            $wildcardResult = [];
+            foreach ($node as $index => $item) {
+                $sub = empty($segments) ? $item : $this->extractPath($item, $segments);
+                if ($sub !== [] && $sub !== null) {
+                    $wildcardResult[$index] = $sub;
+                }
+            }
+
+            return $wildcardResult;
+        }
 
         if (array_is_list($node)) {
             $listResult = [];

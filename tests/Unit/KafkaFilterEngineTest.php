@@ -118,4 +118,86 @@ class KafkaFilterEngineTest extends TestCase
 
         $this->assertSame($payload, $result);
     }
+
+    public function test_supports_has_greater_than_less_than_and_empty_array_operators(): void
+    {
+        $payload = [
+            'id' => 42,
+            'salary' => 55000,
+            'hired_at' => '2026-06-15',
+            'tags' => ['faculty', 'cfnr'],
+            'voluntary_work' => [],
+            'email' => 'jdelacruz@up.edu.ph',
+        ];
+
+        $matched = $this->engine->evaluateAndProject(
+            payload: $payload,
+            conditions: [
+                ['field' => 'salary', 'operator' => 'greater_than', 'value' => '40000'],
+                ['field' => 'salary', 'operator' => 'less_than', 'value' => '80000'],
+                ['field' => 'hired_at', 'operator' => 'greater_than', 'value' => '2026-01-01'],
+                ['field' => 'tags', 'operator' => 'has', 'value' => 'CFNR'],
+                ['field' => 'tags', 'operator' => 'not_null', 'value' => null],
+                ['field' => 'voluntary_work', 'operator' => 'is_null', 'value' => null],
+                ['field' => 'email', 'operator' => 'has', 'value' => '@up.edu.ph'],
+            ],
+            matchMode: 'all',
+            allowedFields: ['id', 'salary', 'tags'],
+        );
+
+        $this->assertSame([
+            'id' => 42,
+            'salary' => 55000,
+            'tags' => ['faculty', 'cfnr'],
+        ], $matched);
+
+        $dropped = $this->engine->evaluateAndProject(
+            payload: $payload,
+            conditions: [
+                ['field' => 'voluntary_work', 'operator' => 'not_null', 'value' => null],
+            ],
+            matchMode: 'all',
+            allowedFields: ['id'],
+        );
+
+        $this->assertNull($dropped);
+    }
+
+    public function test_supports_wildcard_filtering_pruning_and_projection_on_dynamic_keyed_maps(): void
+    {
+        $payload = [
+            'id' => 101,
+            'work_experience' => [
+                'record-10540' => [
+                    'position' => 'University Researcher',
+                    'agency' => 'UPLB CFNR',
+                    'salary' => 45000,
+                ],
+                'record-10541' => [
+                    'position' => 'Clerk',
+                    'agency' => 'External Corp',
+                    'salary' => 18000,
+                ],
+            ],
+        ];
+
+        $result = $this->engine->evaluateAndProject(
+            payload: $payload,
+            conditions: [
+                ['field' => 'work_experience.*.agency', 'operator' => 'has', 'value' => 'CFNR'],
+            ],
+            matchMode: 'all',
+            allowedFields: ['id', 'work_experience.*.position', 'work_experience.*.agency'],
+            filterNestedArrays: true,
+        );
+
+        $this->assertNotNull($result);
+        $this->assertSame(101, $result['id']);
+        $this->assertArrayHasKey('record-10540', $result['work_experience']);
+        $this->assertArrayNotHasKey('record-10541', $result['work_experience']);
+        $this->assertSame([
+            'position' => 'University Researcher',
+            'agency' => 'UPLB CFNR',
+        ], $result['work_experience']['record-10540']);
+    }
 }
