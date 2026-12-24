@@ -2,17 +2,11 @@
 
 namespace Mimon\KafkaFilter\Filament\Resources\V3;
 
-use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables\Actions\Action;
-use Filament\Tables\Actions\BulkActionGroup;
-use Filament\Tables\Actions\DeleteAction;
-use Filament\Tables\Actions\DeleteBulkAction;
-use Filament\Tables\Actions\EditAction;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Model;
 use Mimon\KafkaFilter\Filament\KafkaFilterPlugin;
-use Mimon\KafkaFilter\Filament\Resources\V3\Pages\CreateKafkaFilterRule;
-use Mimon\KafkaFilter\Filament\Resources\V3\Pages\EditKafkaFilterRule;
 use Mimon\KafkaFilter\Filament\Resources\V3\Pages\ListKafkaFilterRules;
 use Mimon\KafkaFilter\Filament\Support\KafkaFilterSchemaBuilder;
 use Mimon\KafkaFilter\Models\KafkaFilterRule;
@@ -40,9 +34,24 @@ class KafkaFilterRuleResource extends Resource
         return KafkaFilterPlugin::get()->getNavigationSort();
     }
 
-    public static function form(Form $form): Form
+    public static function canCreate(): bool
     {
-        return $form->schema(KafkaFilterSchemaBuilder::formComponents());
+        return false;
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return false;
     }
 
     public static function table(Table $table): Table
@@ -52,13 +61,6 @@ class KafkaFilterRuleResource extends Resource
             ->defaultSort('priority')
             ->actions([
                 KafkaFilterSchemaBuilder::makeTestAction(Action::class),
-                EditAction::make(),
-                DeleteAction::make(),
-            ])
-            ->bulkActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
             ]);
     }
 
@@ -66,8 +68,6 @@ class KafkaFilterRuleResource extends Resource
     {
         return [
             'index' => ListKafkaFilterRules::route('/'),
-            'create' => CreateKafkaFilterRule::route('/create'),
-            'edit' => EditKafkaFilterRule::route('/{record}/edit'),
         ];
     }
 }

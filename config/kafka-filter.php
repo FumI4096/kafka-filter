@@ -33,7 +33,7 @@ return [
     */
     'sync' => [
         'enabled' => (bool) env('KAFKA_FILTER_SYNC_ENABLED', true),
-        'brokers' => env('KAFKA_FILTER_BROKERS', env('KAFKA_BROKERS', '172.16.70.171:9092')),
+        'brokers' => env('KAFKA_FILTER_BROKERS', env('KAFKA_BROKERS', '')),
         'topic' => env('KAFKA_FILTER_SYNC_TOPIC', 'CLS.LIVE.kafka-filters'),
         'app_code' => env('KAFKA_FILTER_APP_CODE', env('KAFKA_LOGGER_APP_CODE', '')),
         'group_id' => env('KAFKA_FILTER_SYNC_GROUP_ID', null),

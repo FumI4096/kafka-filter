@@ -103,12 +103,15 @@ class KafkaFilterSchemaBuilder
                                     'not_equals' => 'Not Equals',
                                     'in' => 'In List (comma-separated)',
                                     'not_in' => 'Not In List (comma-separated)',
+                                    'has' => 'Has / Contains Value',
                                     'contains' => 'Contains',
                                     'starts_with' => 'Starts With',
+                                    'greater_than' => 'Greater Than (>)',
+                                    'less_than' => 'Less Than (<)',
                                     'is_true' => 'Is True',
                                     'is_false' => 'Is False',
                                     'is_null' => 'Is Null / Empty',
-                                    'not_null' => 'Is Not Null',
+                                    'not_null' => 'Is Not Null / Not Empty',
                                 ]),
                             TextInput::make('value')
                                 ->placeholder('e.g. faculty or ICS, ICROPS')
@@ -138,6 +141,13 @@ class KafkaFilterSchemaBuilder
                 ->searchable()
                 ->sortable()
                 ->weight('bold'),
+            TextColumn::make('source')
+                ->label('Source')
+                ->badge()
+                ->formatStateUsing(static fn (?string $state, KafkaFilterRule $record): string => $record->isSyncedFromCls()
+                    ? ($record->is_overridden ? 'Synced from CLS (Override)' : 'Synced from CLS')
+                    : 'Local')
+                ->color(static fn (?string $state, KafkaFilterRule $record): string => $record->isSyncedFromCls() ? 'info' : 'gray'),
             TextColumn::make('topic')
                 ->searchable()
                 ->sortable()
