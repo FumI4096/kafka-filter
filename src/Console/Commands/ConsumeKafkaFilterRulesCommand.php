@@ -9,12 +9,12 @@ use Mimon\KafkaFilter\Services\KafkaFilterSyncHandler;
 class ConsumeKafkaFilterRulesCommand extends Command
 {
     protected $signature = 'kafka-filter:consume
-        {--topic= : Override the CLS Kafka filter sync topic}
+        {--topic= : Override the Kafka filter sync topic}
         {--group-id= : Override the Kafka consumer group ID}
         {--app-code= : Override the target application code}
         {--once : Process a single poll cycle and exit}';
 
-    protected $description = 'Consume CLS.LIVE.kafka-filters snapshots from UPLB-CLS and sync local kafka_filter_rules';
+    protected $description = 'Consume KAFKA_FILTER_RULES_SYNCED snapshots from Kafka and sync local kafka_filter_rules';
 
     protected bool $shouldRun = true;
 
@@ -48,7 +48,7 @@ class ConsumeKafkaFilterRulesCommand extends Command
             return self::FAILURE;
         }
 
-        $topic = trim((string) ($this->option('topic') ?: config('kafka-filter.sync.topic', 'CLS.LIVE.kafka-filters')));
+        $topic = trim((string) ($this->option('topic') ?: config('kafka-filter.sync.topic', 'kafka.filter-rules')));
         $groupId = trim((string) ($this->option('group-id') ?: $handler->resolveGroupId($appCode)));
         $offsetReset = trim((string) config('kafka-filter.sync.auto_offset_reset', 'earliest')) ?: 'earliest';
 
@@ -79,7 +79,7 @@ class ConsumeKafkaFilterRulesCommand extends Command
         $consumer = new \RdKafka\KafkaConsumer($conf);
         $consumer->subscribe([$topic]);
 
-        $this->info("Listening for CLS filter snapshots on [{$topic}] (app_code={$appCode}, group={$groupId}, brokers={$brokers})...");
+        $this->info("Listening for filter snapshots on [{$topic}] (app_code={$appCode}, group={$groupId}, brokers={$brokers})...");
 
         $runOnce = (bool) $this->option('once');
 
@@ -104,7 +104,7 @@ class ConsumeKafkaFilterRulesCommand extends Command
                         if (is_array($decoded)) {
                             $result = $handler->handleMessage($decoded, $appCode);
                             if ($result['applied']) {
-                                $this->info("Synced {$result['synced_count']} CLS filter rule(s) for {$appCode} (offset {$message->offset}).");
+                                $this->info("Synced {$result['synced_count']} filter rule(s) for {$appCode} (offset {$message->offset}).");
                             }
                         } else {
                             Log::warning('kafka-filter:consume received non-JSON payload.', [

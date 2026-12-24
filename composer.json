@@ -1,7 +1,16 @@
 {
     "name": "mimon/kafka-filter",
-    "description": "Reusable Filament (v3, v4 & v5) plugin and Laravel filter engine for filtering Kafka consumer records and projecting allowed fields.",
+    "description": "Reusable Filament (v3, v4 & v5) plugin and Laravel filter engine for filtering Kafka consumer records, projecting allowed fields, and syncing rules over Kafka.",
     "type": "library",
+    "homepage": "https://fumi4096.github.io/Kafka-docs/",
+    "keywords": [
+        "laravel",
+        "filament",
+        "kafka",
+        "kafka-filter",
+        "event-driven",
+        "payload-filter"
+    ],
     "license": "MIT",
     "authors": [
         {

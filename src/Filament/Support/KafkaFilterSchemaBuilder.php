@@ -39,11 +39,11 @@ class KafkaFilterSchemaBuilder
                     TextInput::make('name')
                         ->required()
                         ->maxLength(255)
-                        ->placeholder('e.g. Faculty ICS Personnel Only'),
+                        ->placeholder('e.g. Engineering Active Records Only'),
                     TextInput::make('topic')
                         ->required()
                         ->maxLength(255)
-                        ->placeholder('e.g. HR_APP.personnel or *')
+                        ->placeholder('e.g. orders.events or *')
                         ->helperText('Use * to apply as a fallback rule across topics.'),
                     TextInput::make('priority')
                         ->numeric()
@@ -114,7 +114,7 @@ class KafkaFilterSchemaBuilder
                                     'not_null' => 'Is Not Null / Not Empty',
                                 ]),
                             TextInput::make('value')
-                                ->placeholder('e.g. faculty or ICS, ICROPS')
+                                ->placeholder('e.g. engineering or ENG, OPS')
                                 ->helperText('Ignored for Is True / False / Null operators.'),
                         ]),
                 ]),
@@ -144,10 +144,10 @@ class KafkaFilterSchemaBuilder
             TextColumn::make('source')
                 ->label('Source')
                 ->badge()
-                ->formatStateUsing(static fn (?string $state, KafkaFilterRule $record): string => $record->isSyncedFromCls()
-                    ? ($record->is_overridden ? 'Synced from CLS (Override)' : 'Synced from CLS')
+                ->formatStateUsing(static fn (?string $state, KafkaFilterRule $record): string => $record->isSyncedRemotely()
+                    ? ($record->is_overridden ? 'Synced (Override)' : 'Synced (Remote)')
                     : 'Local')
-                ->color(static fn (?string $state, KafkaFilterRule $record): string => $record->isSyncedFromCls() ? 'info' : 'gray'),
+                ->color(static fn (?string $state, KafkaFilterRule $record): string => $record->isSyncedRemotely() ? 'info' : 'gray'),
             TextColumn::make('topic')
                 ->searchable()
                 ->sortable()
@@ -196,21 +196,21 @@ class KafkaFilterSchemaBuilder
                     ->default(json_encode([
                         'uuid' => '019bb4cc-b051-7289-bfef-ba748e166fd5',
                         'emp_no' => '2026-00123',
-                        'full_name' => 'Juan Dela Cruz',
-                        'email' => 'jdelacruz@up.edu.ph',
-                        'mobile_number' => '09171234567',
+                        'full_name' => 'Alex Rivera',
+                        'email' => 'alex@example.com',
+                        'mobile_number' => '+1-555-0100',
                         'is_active' => true,
                         'appointments' => [
                             [
-                                'office_abbr' => 'ICS',
-                                'position_name' => 'Assistant Professor I',
-                                'category' => 'faculty',
+                                'office_abbr' => 'ENG',
+                                'position_name' => 'Senior Engineer',
+                                'category' => 'engineering',
                                 'is_active' => true,
                             ],
                             [
-                                'office_abbr' => 'OVCA',
-                                'position_name' => 'Administrative Officer',
-                                'category' => 'admin',
+                                'office_abbr' => 'OPS',
+                                'position_name' => 'Operations Lead',
+                                'category' => 'operations',
                                 'is_active' => true,
                             ],
                         ],

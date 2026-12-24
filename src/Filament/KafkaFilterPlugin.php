@@ -15,6 +15,8 @@ class KafkaFilterPlugin implements Plugin
 
     protected ?int $navigationSort = 50;
 
+    protected ?bool $readOnly = null;
+
     public static function make(): static
     {
         return app(static::class);
@@ -67,6 +69,22 @@ class KafkaFilterPlugin implements Plugin
     public function getNavigationSort(): ?int
     {
         return $this->navigationSort;
+    }
+
+    public function readOnly(bool $condition = true): static
+    {
+        $this->readOnly = $condition;
+
+        return $this;
+    }
+
+    public function isReadOnly(): bool
+    {
+        if ($this->readOnly !== null) {
+            return $this->readOnly;
+        }
+
+        return strtolower((string) config('kafka-filter.mode', 'standalone')) === 'consumer';
     }
 
     public function register(Panel $panel): void

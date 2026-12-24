@@ -9,7 +9,18 @@ class KafkaFilterRule extends Model
 {
     public const SOURCE_LOCAL = 'local';
 
+    public const SOURCE_REMOTE = 'remote';
+
+    /** @deprecated Use SOURCE_REMOTE instead. Retained for backward compatibility. */
     public const SOURCE_CLS = 'cls';
+
+    /**
+     * @return array<int, string>
+     */
+    public static function remoteSources(): array
+    {
+        return [self::SOURCE_REMOTE, self::SOURCE_CLS];
+    }
 
     protected $fillable = [
         'name',
@@ -39,9 +50,14 @@ class KafkaFilterRule extends Model
         ];
     }
 
+    public function isSyncedRemotely(): bool
+    {
+        return in_array(strtolower((string) ($this->source ?? self::SOURCE_LOCAL)), self::remoteSources(), true);
+    }
+
     public function isSyncedFromCls(): bool
     {
-        return strtolower((string) ($this->source ?? self::SOURCE_LOCAL)) === self::SOURCE_CLS;
+        return $this->isSyncedRemotely();
     }
 
     public function getTable(): string

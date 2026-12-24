@@ -42,8 +42,8 @@ class KafkaFilterSyncHandler
     }
 
     /**
-     * Handle a decoded JSON message from CLS.LIVE.kafka-filters.
-     * Atomically replaces all CLS-managed rules (source = 'cls') while preserving local rules.
+     * Handle a decoded JSON snapshot message from the remote filter sync topic.
+     * Atomically replaces all remotely synced rules (source = 'remote' / legacy 'cls') while preserving local rules.
      *
      * @param  array<string, mixed>  $payload
      * @return array{applied: bool, synced_count: int, reason: string}
@@ -87,8 +87,10 @@ class KafkaFilterSyncHandler
         $syncedCount = 0;
 
         DB::transaction(function () use ($incomingRules, &$affectedTopics, &$syncedCount): void {
+            $remoteSources = KafkaFilterRule::remoteSources();
+
             $existingTopics = KafkaFilterRule::query()
-                ->where('source', KafkaFilterRule::SOURCE_CLS)
+                ->whereIn('source', $remoteSources)
                 ->pluck('topic')
                 ->all();
 
@@ -99,7 +101,7 @@ class KafkaFilterSyncHandler
             }
 
             KafkaFilterRule::query()
-                ->where('source', KafkaFilterRule::SOURCE_CLS)
+                ->whereIn('source', $remoteSources)
                 ->delete();
 
             foreach ($incomingRules as $item) {
@@ -115,7 +117,7 @@ class KafkaFilterSyncHandler
                 $affectedTopics[] = $topic;
 
                 KafkaFilterRule::query()->create([
-                    'name' => trim((string) ($item['name'] ?? "CLS Rule ({$topic})")),
+                    'name' => trim((string) ($item['name'] ?? "Synced Rule ({$topic})")),
                     'topic' => $topic,
                     'description' => isset($item['description']) ? (string) $item['description'] : null,
                     'match_mode' => strtolower((string) ($item['match_mode'] ?? 'all')) === 'any' ? 'any' : 'all',
@@ -124,7 +126,7 @@ class KafkaFilterSyncHandler
                     'filter_nested_arrays' => (bool) ($item['filter_nested_arrays'] ?? true),
                     'is_active' => (bool) ($item['is_active'] ?? true),
                     'priority' => (int) ($item['priority'] ?? 0),
-                    'source' => KafkaFilterRule::SOURCE_CLS,
+                    'source' => KafkaFilterRule::SOURCE_REMOTE,
                     'remote_rule_id' => isset($item['remote_rule_id']) ? (int) $item['remote_rule_id'] : null,
                     'is_overridden' => (bool) ($item['is_overridden'] ?? false),
                 ]);

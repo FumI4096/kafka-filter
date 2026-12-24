@@ -17,6 +17,16 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Operation Mode
+    |--------------------------------------------------------------------------
+    | Supported:
+    |   "standalone" - Full Filament CRUD for local rules (default for standalone apps)
+    |   "consumer"   - Read-only Filament viewer; rules are synced from a remote control plane
+    */
+    'mode' => env('KAFKA_FILTER_MODE', 'standalone'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Behavior When No Active Rule Matches the Topic
     |--------------------------------------------------------------------------
     | Supported: "allow_all" (pass payload through unchanged) or "deny_all" (drop).
@@ -25,16 +35,16 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Event-Driven Sync from UPLB-CLS (CLS.LIVE.kafka-filters)
+    | Event-Driven Remote Rule Sync (Optional)
     |--------------------------------------------------------------------------
     | Automatically falls back to KAFKA_BROKERS and KAFKA_LOGGER_APP_CODE so
-    | client apps using mimon/kafka-logger need zero extra .env boilerplate.
+    | apps using mimon/kafka-logger need minimal .env configuration.
     | When group_id is null, defaults to "{APP_CODE}.kafka-filter-sync".
     */
     'sync' => [
         'enabled' => (bool) env('KAFKA_FILTER_SYNC_ENABLED', true),
-        'brokers' => env('KAFKA_FILTER_BROKERS', env('KAFKA_BROKERS', '')),
-        'topic' => env('KAFKA_FILTER_SYNC_TOPIC', 'CLS.LIVE.kafka-filters'),
+        'brokers' => env('KAFKA_FILTER_BROKERS', env('KAFKA_BROKERS', 'localhost:9092')),
+        'topic' => env('KAFKA_FILTER_SYNC_TOPIC', 'kafka.filter-rules'),
         'app_code' => env('KAFKA_FILTER_APP_CODE', env('KAFKA_LOGGER_APP_CODE', '')),
         'group_id' => env('KAFKA_FILTER_SYNC_GROUP_ID', null),
         'auto_offset_reset' => env('KAFKA_FILTER_SYNC_OFFSET_RESET', 'earliest'),
